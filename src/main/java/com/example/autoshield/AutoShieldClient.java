@@ -13,7 +13,7 @@ import net.minecraft.util.math.Box;
 public class AutoShieldClient implements ClientModInitializer {
 
     private static final int FUSE_TRIGGER = 7;
-    private static final double TNT_RANGE = 8.0;
+    private static final double TNT_RANGE = 16.0;
     private static final int SHIELD_SLOT = 2;
     private static final int RELEASE_DELAY = 2;
     private static final int RETRY_DELAY = 1;
@@ -40,26 +40,24 @@ public class AutoShieldClient implements ClientModInitializer {
             retryTicks--;
         }
 
-        // Bütün TNT'leri kontrol et.
+        // Bütün yakındaki TNT'leri tara.
         boolean dangerousTnt = false;
-        int dangerousCount = 0;
 
         Box box = mc.player.getBoundingBox().expand(TNT_RANGE);
 
         for (Entity entity : mc.world.getOtherEntities(mc.player, box)) {
 
-            if (!(entity instanceof TntEntity tnt)) {
-                continue;
-            }
+            if (entity instanceof TntEntity tnt) {
 
-            int fuse = tnt.getFuse();
+                int fuse = tnt.getFuse();
 
-            if (fuse > 0 && fuse <= FUSE_TRIGGER) {
-                dangerousTnt = true;
-                dangerousCount++;
+                if (fuse > 0 && fuse <= FUSE_TRIGGER) {
+                    dangerousTnt = true;
+                }
             }
         }
 
+        // Kalkanın bulunduğu yuva.
         boolean hasShield = mc.player
                 .getInventory()
                 .getStack(SHIELD_SLOT)
@@ -76,33 +74,34 @@ public class AutoShieldClient implements ClientModInitializer {
         if (dangerousTnt) {
 
             if (!shieldActive) {
+
                 previousSlot =
                         mc.player.getInventory().getSelectedSlot();
 
                 shieldActive = true;
             }
 
-            // Her yeni tehlike algılandığında bırakma sayacını sıfırla.
+            // Her tehlikede süreyi yenile.
             holdTicks = RELEASE_DELAY;
 
+            // Oyuncu kılıca geçmiş olsa bile kalkan yuvasını seç.
             mc.player.getInventory()
                     .setSelectedSlot(SHIELD_SLOT);
 
             mc.options.useKey.setPressed(true);
 
-            // Gerçekten kalkan mı kullanılıyor kontrol et.
+            // Kalkanın gerçekten kullanılıp kullanılmadığını kontrol et.
             boolean usingShield =
                     mc.player.isUsingItem()
                     && mc.player.getActiveItem().isOf(Items.SHIELD);
 
-            // Başka bir eşya kullanılıyorsa kullanımını bırak.
             if (mc.player.isUsingItem() && !usingShield
                     && mc.interactionManager != null) {
 
                 mc.interactionManager.stopUsingItem(mc.player);
             }
 
-            // Kalkan kullanımı kesildiyse yeniden başlat.
+            // Kalkan kullanılmıyorsa yeniden bas.
             if (!usingShield && retryTicks <= 0
                     && mc.interactionManager != null) {
 
@@ -117,7 +116,7 @@ public class AutoShieldClient implements ClientModInitializer {
             return;
         }
 
-        // Tehlikeli TNT kalmadığında eski davranış.
+        // Tehlikeli TNT kalmadığında eski süreyle bırak.
         if (shieldActive) {
 
             holdTicks--;
@@ -141,8 +140,13 @@ public class AutoShieldClient implements ClientModInitializer {
 
         if (previousSlot >= 0) {
 
-            mc.player.getInventory()
-                    .setSelectedSlot(previousSlot);
+            // Yalnızca hâlâ otomatik kalkan yuvasındaysa geri dön.
+            if (mc.player.getInventory().getSelectedSlot()
+                    == SHIELD_SLOT) {
+
+                mc.player.getInventory()
+                        .setSelectedSlot(previousSlot);
+            }
 
             previousSlot = -1;
         }
