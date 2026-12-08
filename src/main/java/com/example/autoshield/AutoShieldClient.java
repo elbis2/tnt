@@ -12,7 +12,6 @@ import net.minecraft.util.math.Box;
 
 public class AutoShieldClient implements ClientModInitializer {
 
-    private static final int FUSE_TRIGGER = 7;
     private static final double TNT_RANGE = 16.0;
     private static final int SHIELD_SLOT = 2;
     private static final int RELEASE_DELAY = 2;
@@ -40,28 +39,22 @@ public class AutoShieldClient implements ClientModInitializer {
             retryTicks--;
         }
 
-        // TÜM TNT'LERİ TARA
-        boolean dangerousTnt = false;
+        // YAKINDAKİ TÜM TNT ENTITY'LERİNİ KONTROL ET
+        int tntCount = 0;
 
         Box box = mc.player.getBoundingBox().expand(TNT_RANGE);
 
         for (Entity entity : mc.world.getOtherEntities(mc.player, box)) {
 
-            if (!(entity instanceof TntEntity tnt)) {
-                continue;
-            }
-
-            int fuse = tnt.getFuse();
-
-            // Herhangi bir TNT tehlikeliyse kalkan açık kalır.
-            if (fuse >= 0 && fuse <= FUSE_TRIGGER) {
-                dangerousTnt = true;
-                break;
+            if (entity instanceof TntEntity tnt && !tnt.isRemoved()) {
+                tntCount++;
             }
         }
 
-        boolean hasShield = mc.player
-                .getInventory()
+        // En az bir ateşlenmiş TNT varsa kalkanı aç.
+        boolean dangerousTnt = tntCount > 0;
+
+        boolean hasShield = mc.player.getInventory()
                 .getStack(SHIELD_SLOT)
                 .isOf(Items.SHIELD);
 
@@ -72,7 +65,6 @@ public class AutoShieldClient implements ClientModInitializer {
             return;
         }
 
-        // EN AZ BİR TEHLİKELİ TNT VARSA
         if (dangerousTnt) {
 
             if (!shieldActive) {
@@ -113,7 +105,7 @@ public class AutoShieldClient implements ClientModInitializer {
             return;
         }
 
-        // HİÇBİR TEHLİKELİ TNT KALMADIYSA
+        // BÜTÜN TNT'LER KAYBOLMADAN KALKANI BIRAKMA
         if (shieldActive) {
 
             holdTicks--;
