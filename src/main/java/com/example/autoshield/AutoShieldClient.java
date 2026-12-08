@@ -114,7 +114,3 @@ public class AutoShieldClient implements ClientModInitializer {
                 mc.player.isOnGround(), mc.player.horizontalCollision));
     }
 }
-                mc.player.getYaw(), mc.player.getPitch(),
-                mc.player.isOnGround(), mc.player.horizontalCollision));
-    }
-}
