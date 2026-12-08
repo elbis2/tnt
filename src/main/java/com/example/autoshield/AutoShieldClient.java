@@ -12,17 +12,16 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 
 public class AutoShieldClient implements ClientModInitializer {
-    // Kalkan ~5 tick'te aktif olur. 7 tick zamanlama için dengeli başlangıç noktasıdır.
     private static final int FUSE_TRIGGER = 7;
-    // Zincirleme TNT: Kalkan açıkken bu fitil değerinin altındaki sıradaki TNT'ler için kalkanı hazır tutar.
-    private static final int CHAIN_FUSE_KEEP = 18;
-    private static final double TNT_RANGE = 7.5;
-    private static final int SHIELD_SLOT = 2;     // 3. slot (0'dan başlar)
-    private static final int RELEASE_DELAY = 2;   // Patlama sonrası kalkanı bırakma gecikmesi (tick)
+    private static final int CHAIN_FUSE_KEEP = 26;
+    private static final double TNT_RANGE = 8.0;
+    private static final int SHIELD_SLOT = 2;     // 3. hotbar slotu (0'dan başlar)
+    private static final int RELEASE_DELAY = 2;
 
     private boolean shieldActive = false;
     private int previousSlot = -1;
     private int holdTicks = 0;
+    private int lastTargetId = -1;
 
     @Override
     public void onInitializeClient() {
@@ -56,6 +55,9 @@ public class AutoShieldClient implements ClientModInitializer {
         boolean hasShield = mc.player.getInventory().getStack(SHIELD_SLOT).isOf(Items.SHIELD);
 
         if (bestTarget != null && hasShield) {
+            boolean targetChanged = bestTarget.getId() != lastTargetId;
+            lastTargetId = bestTarget.getId();
+
             if (!shieldActive) {
                 previousSlot = mc.player.getInventory().getSelectedSlot();
                 shieldActive = true;
@@ -65,18 +67,24 @@ public class AutoShieldClient implements ClientModInitializer {
             mc.player.getInventory().setSelectedSlot(SHIELD_SLOT);
             mc.options.useKey.setPressed(true);
 
-            if (!mc.player.isUsingItem() && mc.interactionManager != null) {
+            // Hedef değiştiyse veya kalkan patlama/sarsıntı sonrası düştüyse kullanımı yeniden başlat
+            if (mc.interactionManager != null && (targetChanged || !mc.player.isUsingItem())) {
                 mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
             }
 
-            sendLookPacketToward(mc, bestTarget.getX(), bestTarget.getY() + 0.45, bestTarget.getZ());
+            lookToward(mc, bestTarget.getX(), bestTarget.getY() + 0.45, bestTarget.getZ());
             return;
         }
+
+        lastTargetId = -1;
 
         if (shieldActive) {
             if (followUpTntExists && hasShield) {
                 mc.player.getInventory().setSelectedSlot(SHIELD_SLOT);
                 mc.options.useKey.setPressed(true);
+                if (mc.interactionManager != null && !mc.player.isUsingItem()) {
+                    mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+                }
                 return;
             }
 
@@ -95,7 +103,7 @@ public class AutoShieldClient implements ClientModInitializer {
         }
     }
 
-    private void sendLookPacketToward(MinecraftClient mc, double tx, double ty, double tz) {
+    private void lookToward(MinecraftClient mc, double tx, double ty, double tz) {
         double dx = tx - mc.player.getX();
         double dy = ty - mc.player.getEyeY();
         double dz = tz - mc.player.getZ();
@@ -104,6 +112,8 @@ public class AutoShieldClient implements ClientModInitializer {
         float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
         float targetPitch = (float) MathHelper.clamp(-Math.toDegrees(Math.atan2(dy, horiz)), -90.0, 90.0);
 
+        mc.player.setYaw(targetYaw);
+        mc.player.setPitch(targetPitch);
         mc.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
                 targetYaw, targetPitch, mc.player.isOnGround(), mc.player.horizontalCollision));
     }
