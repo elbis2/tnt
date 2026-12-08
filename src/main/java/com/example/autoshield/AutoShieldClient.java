@@ -13,7 +13,7 @@ import net.minecraft.util.math.Box;
 public class AutoShieldClient implements ClientModInitializer {
 
     private static final int FUSE_TRIGGER = 7;
-    private static final double TNT_RANGE = 8.0;
+    private static final double TNT_RANGE = 16.0;
     private static final int SHIELD_SLOT = 2;
     private static final int RELEASE_DELAY = 2;
     private static final int RETRY_DELAY = 2;
@@ -40,9 +40,9 @@ public class AutoShieldClient implements ClientModInitializer {
             retryTicks--;
         }
 
-        // Yakındaki bütün TNT'leri tara.
         boolean dangerousTnt = false;
 
+        // Yakındaki bütün TNT'leri tara.
         Box box = mc.player.getBoundingBox().expand(TNT_RANGE);
 
         for (Entity entity : mc.world.getOtherEntities(mc.player, box)) {
@@ -51,6 +51,7 @@ public class AutoShieldClient implements ClientModInitializer {
 
                 int fuse = tnt.getFuse();
 
+                // Sadece patlamasına 7 tick veya daha az kalan TNT.
                 if (fuse > 0 && fuse <= FUSE_TRIGGER) {
                     dangerousTnt = true;
                     break;
@@ -63,18 +64,23 @@ public class AutoShieldClient implements ClientModInitializer {
                 .getStack(SHIELD_SLOT)
                 .isOf(Items.SHIELD);
 
-        // Tehlikeli TNT bulundu.
-        if (dangerousTnt && hasShield) {
+        if (!hasShield) {
+            if (shieldActive) {
+                releaseShield(mc);
+            }
+            return;
+        }
+
+        // Patlamaya yaklaşan TNT bulundu.
+        if (dangerousTnt) {
 
             if (!shieldActive) {
-
                 previousSlot =
                         mc.player.getInventory().getSelectedSlot();
 
                 shieldActive = true;
             }
 
-            // Eski koddaki gibi kısa tutma süresi.
             holdTicks = RELEASE_DELAY;
 
             mc.player.getInventory()
@@ -82,7 +88,6 @@ public class AutoShieldClient implements ClientModInitializer {
 
             mc.options.useKey.setPressed(true);
 
-            // Kalkan kullanımı kesilmişse yeniden dene.
             if (!mc.player.isUsingItem()
                     && retryTicks <= 0
                     && mc.interactionManager != null) {
@@ -98,7 +103,7 @@ public class AutoShieldClient implements ClientModInitializer {
             return;
         }
 
-        // TNT artık tehlike eşiğinde değil.
+        // Tehlike sona erdiğinde kısa süre daha bekle.
         if (shieldActive) {
 
             holdTicks--;
