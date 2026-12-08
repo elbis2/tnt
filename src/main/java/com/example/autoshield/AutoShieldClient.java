@@ -40,24 +40,26 @@ public class AutoShieldClient implements ClientModInitializer {
             retryTicks--;
         }
 
-        // Bütün yakındaki TNT'leri tara.
+        // TÜM TNT'LERİ TARA
         boolean dangerousTnt = false;
 
         Box box = mc.player.getBoundingBox().expand(TNT_RANGE);
 
         for (Entity entity : mc.world.getOtherEntities(mc.player, box)) {
 
-            if (entity instanceof TntEntity tnt) {
+            if (!(entity instanceof TntEntity tnt)) {
+                continue;
+            }
 
-                int fuse = tnt.getFuse();
+            int fuse = tnt.getFuse();
 
-                if (fuse > 0 && fuse <= FUSE_TRIGGER) {
-                    dangerousTnt = true;
-                }
+            // Herhangi bir TNT tehlikeliyse kalkan açık kalır.
+            if (fuse >= 0 && fuse <= FUSE_TRIGGER) {
+                dangerousTnt = true;
+                break;
             }
         }
 
-        // Kalkanın bulunduğu yuva.
         boolean hasShield = mc.player
                 .getInventory()
                 .getStack(SHIELD_SLOT)
@@ -70,27 +72,23 @@ public class AutoShieldClient implements ClientModInitializer {
             return;
         }
 
-        // Tehlikeli TNT bulundu.
+        // EN AZ BİR TEHLİKELİ TNT VARSA
         if (dangerousTnt) {
 
             if (!shieldActive) {
-
                 previousSlot =
                         mc.player.getInventory().getSelectedSlot();
 
                 shieldActive = true;
             }
 
-            // Her tehlikede süreyi yenile.
             holdTicks = RELEASE_DELAY;
 
-            // Oyuncu kılıca geçmiş olsa bile kalkan yuvasını seç.
             mc.player.getInventory()
                     .setSelectedSlot(SHIELD_SLOT);
 
             mc.options.useKey.setPressed(true);
 
-            // Kalkanın gerçekten kullanılıp kullanılmadığını kontrol et.
             boolean usingShield =
                     mc.player.isUsingItem()
                     && mc.player.getActiveItem().isOf(Items.SHIELD);
@@ -101,7 +99,6 @@ public class AutoShieldClient implements ClientModInitializer {
                 mc.interactionManager.stopUsingItem(mc.player);
             }
 
-            // Kalkan kullanılmıyorsa yeniden bas.
             if (!usingShield && retryTicks <= 0
                     && mc.interactionManager != null) {
 
@@ -116,7 +113,7 @@ public class AutoShieldClient implements ClientModInitializer {
             return;
         }
 
-        // Tehlikeli TNT kalmadığında eski süreyle bırak.
+        // HİÇBİR TEHLİKELİ TNT KALMADIYSA
         if (shieldActive) {
 
             holdTicks--;
@@ -140,7 +137,6 @@ public class AutoShieldClient implements ClientModInitializer {
 
         if (previousSlot >= 0) {
 
-            // Yalnızca hâlâ otomatik kalkan yuvasındaysa geri dön.
             if (mc.player.getInventory().getSelectedSlot()
                     == SHIELD_SLOT) {
 
